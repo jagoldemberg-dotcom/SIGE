@@ -54,7 +54,7 @@ describe('OpenAPI document', () => {
     const schema = body.paths['/logbook'].post.requestBody.content['application/json'].schema;
 
     expect(Object.keys(schema.properties).sort()).toEqual(['apartmentId', 'details', 'recordedBy', 'type']);
-    expect(schema.properties.type.enum).toEqual(['VISIT', 'PARCEL']);
+    expect(schema.properties.type.enum).toEqual(['VISIT', 'PROVIDER', 'PARCEL']);
     expect(schema.required.sort()).toEqual(['apartmentId', 'details', 'recordedBy', 'type']);
   });
 
