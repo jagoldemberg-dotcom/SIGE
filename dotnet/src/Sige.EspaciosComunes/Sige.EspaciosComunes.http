@@ -1,0 +1,6 @@
+@Sige.EspaciosComunes_HostAddress = http://localhost:5067
+
+GET {{Sige.EspaciosComunes_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

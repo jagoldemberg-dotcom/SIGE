@@ -1,0 +1,6 @@
+@Sige.Pagos_HostAddress = http://localhost:5178
+
+GET {{Sige.Pagos_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

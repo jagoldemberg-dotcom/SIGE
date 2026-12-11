@@ -1,0 +1,48 @@
+--- QA/compose.yaml
++++ FINAL/compose.yaml
+@@ -22,7 +22,7 @@
+   frontend:
+     build: ./frontend
+     environment:
+-      DOMAIN: http://localhost
++      DOMAIN: ${DOMAIN}
+       ENTRA_TENANT_ID: ${ENTRA_TENANT_ID}
+       ENTRA_SPA_CLIENT_ID: ${ENTRA_SPA_CLIENT_ID}
+       ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID}
+@@ -31,7 +31,8 @@
+       B2C_POLICY: ${B2C_POLICY}
+       B2C_SCOPE: ${B2C_SCOPE}
+     ports:
+-    - 127.0.0.1:4200:80
++    - 80:80
++    - 443:443
+     volumes:
+     - caddy_data:/data
+     - caddy_config:/config
+@@ -127,7 +128,7 @@
+     environment:
+       ORACLE_CONNECTION_STRING: User Id=SIGE;Password=${ORACLE_APP_PASSWORD};Data
+         Source=oracle:1521/FREEPDB1;
+-      QA_DEFECTS: 'true'
++      QA_DEFECTS: 'false'
+     depends_on:
+       migrate:
+         condition: service_completed_successfully
+@@ -156,7 +157,7 @@
+     environment:
+       ORACLE_CONNECTION_STRING: User Id=SIGE;Password=${ORACLE_APP_PASSWORD};Data
+         Source=oracle:1521/FREEPDB1;
+-      QA_DEFECTS: 'true'
++      QA_DEFECTS: 'false'
+     depends_on:
+       migrate:
+         condition: service_completed_successfully
+@@ -178,7 +179,7 @@
+     image: gvenzl/oracle-free:23-slim
+     environment:
+       APP_USER_PASSWORD: ${ORACLE_APP_PASSWORD}
+-      QA_DEFECTS: 'true'
++      QA_DEFECTS: 'false'
+     entrypoint:
+     - bash
+     - /opt/sige/sql/migrate.sh

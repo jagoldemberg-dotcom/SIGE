@@ -1,0 +1,2 @@
+# Parche QA → final
+`CORRECCION-QA.diff` muestra cambios entre compose de laboratorio y final. Aplicar solo en un ambiente aislado con `compose.local.yaml` para mantener loopback. El final cambia QA_DEFECTS a false y migra índices. Las ramas que se corrigen están en `dotnet/src/Sige.EspaciosComunes/Services/EspacioComunService.cs` y `dotnet/src/Sige.GastosComunes/Services/GastoComunService.cs`. La versión final no toma QA_DEFECTS de .env. No usar el parche para exponer QA a Internet.

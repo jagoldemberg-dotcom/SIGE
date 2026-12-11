@@ -1,0 +1,6 @@
+@Sige.Reservas_HostAddress = http://localhost:5087
+
+GET {{Sige.Reservas_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

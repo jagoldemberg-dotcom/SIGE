@@ -1,0 +1,7 @@
+# Requires Docker Compose v2.24.4+ for !override.
+services:
+  frontend:
+    environment:
+      DOMAIN: http://localhost
+    ports: !override
+      - "127.0.0.1:4200:80"

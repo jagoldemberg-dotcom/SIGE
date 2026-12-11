@@ -1,0 +1,14 @@
+{$DOMAIN} {
+  encode gzip
+  header Referrer-Policy "no-referrer"
+  handle /api/* {
+    reverse_proxy bff:8080
+  }
+  handle {
+    root * /srv
+    @config path /config.json
+    header @config Cache-Control "no-store"
+    try_files {path} /index.html
+    file_server
+  }
+}

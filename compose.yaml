@@ -1,0 +1,194 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_SYS_PASSWORD:?Ejecuta bash scripts/init-env.sh}
+      APP_USER: SIGE
+      APP_USER_PASSWORD: ${ORACLE_APP_PASSWORD:?Ejecuta bash scripts/init-env.sh}
+    volumes:
+    - oracle_data:/opt/oracle/oradata
+    - ./oracle/initdb:/container-entrypoint-initdb.d:ro
+    - ./oracle:/opt/sige/sql:ro
+    healthcheck:
+      test:
+      - CMD
+      - bash
+      - /opt/sige/sql/check-ready.sh
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 120s
+    restart: unless-stopped
+  frontend:
+    build: ./frontend
+    environment:
+      DOMAIN: http://localhost
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID}
+      ENTRA_SPA_CLIENT_ID: ${ENTRA_SPA_CLIENT_ID}
+      ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID}
+      B2C_DOMAIN: ${B2C_DOMAIN}
+      B2C_TENANT: ${B2C_TENANT}
+      B2C_POLICY: ${B2C_POLICY}
+      B2C_SCOPE: ${B2C_SCOPE}
+    ports:
+    - 127.0.0.1:4200:80
+    volumes:
+    - caddy_data:/data
+    - caddy_config:/config
+    depends_on:
+    - bff
+    restart: unless-stopped
+  bff:
+    build: ./bff
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET}
+      AUTH_URL: http://ms-auth:8080
+    depends_on:
+    - ms-auth
+    restart: unless-stopped
+  ms-auth:
+    build: ./ms-auth
+    environment:
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID}
+      ENTRA_SPA_CLIENT_ID: ${ENTRA_SPA_CLIENT_ID}
+      ENTRA_API_CLIENT_ID: ${ENTRA_API_CLIENT_ID}
+      B2C_DOMAIN: ${B2C_DOMAIN}
+      B2C_TENANT: ${B2C_TENANT}
+      B2C_POLICY: ${B2C_POLICY}
+      ORACLE_CONNECTION_STRING: User Id=SIGE;Password=${ORACLE_APP_PASSWORD:?Ejecuta
+        bash scripts/init-env.sh};Data Source=oracle:1521/FREEPDB1;
+      JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET}
+    depends_on:
+      oracle:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-usuarios:
+    build: ./ms-usuarios
+    environment:
+      DB_CONNECT_STRING: oracle:1521/FREEPDB1
+      DB_USER: SIGE
+      DB_PASSWORD: ${ORACLE_APP_PASSWORD}
+      PORT: '3001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-departamentos:
+    build: ./ms-departamentos
+    environment:
+      DB_CONNECT_STRING: oracle:1521/FREEPDB1
+      DB_USER: SIGE
+      DB_PASSWORD: ${ORACLE_APP_PASSWORD}
+      PORT: '3001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-anuncios:
+    build: ./ms-anuncios
+    environment:
+      DB_CONNECT_STRING: oracle:1521/FREEPDB1
+      DB_USER: SIGE
+      DB_PASSWORD: ${ORACLE_APP_PASSWORD}
+      PORT: '3001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-incidencias:
+    build: ./ms-incidencias
+    environment:
+      DB_CONNECT_STRING: oracle:1521/FREEPDB1
+      DB_USER: SIGE
+      DB_PASSWORD: ${ORACLE_APP_PASSWORD}
+      PORT: '3001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-bitacora:
+    build: ./ms-bitacora
+    environment:
+      DB_CONNECT_STRING: oracle:1521/FREEPDB1
+      DB_USER: SIGE
+      DB_PASSWORD: ${ORACLE_APP_PASSWORD}
+      PORT: '3001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-gastos-comunes:
+    build:
+      context: ./dotnet
+      args:
+        PROJECT: Sige.GastosComunes
+    environment:
+      ORACLE_CONNECTION_STRING: User Id=SIGE;Password=${ORACLE_APP_PASSWORD};Data
+        Source=oracle:1521/FREEPDB1;
+      QA_DEFECTS: 'true'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-pagos:
+    build:
+      context: ./dotnet
+      args:
+        PROJECT: Sige.Pagos
+    environment:
+      ORACLE_CONNECTION_STRING: User Id=SIGE;Password=${ORACLE_APP_PASSWORD};Data
+        Source=oracle:1521/FREEPDB1;
+      QA_DEFECTS: 'false'
+      WEBPAY_COMMERCE_CODE: ${WEBPAY_COMMERCE_CODE:-}
+      WEBPAY_API_KEY: ${WEBPAY_API_KEY:-}
+      WEBPAY_RETURN_URL: ${WEBPAY_RETURN_URL:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-espacios-comunes:
+    build:
+      context: ./dotnet
+      args:
+        PROJECT: Sige.EspaciosComunes
+    environment:
+      ORACLE_CONNECTION_STRING: User Id=SIGE;Password=${ORACLE_APP_PASSWORD};Data
+        Source=oracle:1521/FREEPDB1;
+      QA_DEFECTS: 'true'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  ms-reservas:
+    build:
+      context: ./dotnet
+      args:
+        PROJECT: Sige.Reservas
+    environment:
+      ORACLE_CONNECTION_STRING: User Id=SIGE;Password=${ORACLE_APP_PASSWORD};Data
+        Source=oracle:1521/FREEPDB1;
+      QA_DEFECTS: 'false'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  migrate:
+    image: gvenzl/oracle-free:23-slim
+    environment:
+      APP_USER_PASSWORD: ${ORACLE_APP_PASSWORD}
+      QA_DEFECTS: 'true'
+    entrypoint:
+    - bash
+    - /opt/sige/sql/migrate.sh
+    volumes:
+    - ./oracle:/opt/sige/sql:ro
+    depends_on:
+      oracle:
+        condition: service_healthy
+    restart: 'no'
+volumes:
+  oracle_data: null
+  caddy_data: null
+  caddy_config: null

@@ -1,0 +1,9 @@
+-- gvenzl ejecuta SQL de inicialización como SYS en FREE.
+-- APP_USER=SIGE ya fue creado por la imagen en FREEPDB1.
+WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
+WHENEVER OSERROR EXIT FAILURE ROLLBACK
+ALTER SESSION SET CONTAINER = FREEPDB1;
+ALTER SESSION SET CURRENT_SCHEMA = SIGE;
+@/opt/sige/sql/01-usuarios.sql
+@/opt/sige/sql/02-usuarios-b2c.sql
+EXIT SUCCESS

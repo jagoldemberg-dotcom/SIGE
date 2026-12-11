@@ -1,0 +1,1 @@
+VERSION DEFECTUOSA DE LABORATORIO. No publicar, no usar datos reales. Usar proyecto Docker sige-qa y puerto loopback 4200. Leer docs/GUIA-QA.md.

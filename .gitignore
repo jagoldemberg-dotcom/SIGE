@@ -1,0 +1,17 @@
+.env
+node_modules/
+dist/
+target/
+bin/
+obj/
+
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.log
+._*
+.DS_Store
+qa/results/
+backups/

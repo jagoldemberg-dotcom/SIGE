@@ -1,0 +1,41 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using Oracle.ManagedDataAccess.Client;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+var b = WebApplication.CreateBuilder(args);
+string Get(string k) => b.Configuration[k] ?? throw new Exception($"Missing {k}");
+var tenant=Get("ENTRA_TENANT_ID"); var spa=Get("ENTRA_SPA_CLIENT_ID"); var audience=Get("ENTRA_API_CLIENT_ID");
+var domain=Get("B2C_DOMAIN"); var directory=Get("B2C_TENANT"); var policy=Get("B2C_POLICY");
+if(!Guid.TryParse(tenant,out _) || !Guid.TryParse(spa,out _) || !Guid.TryParse(audience,out _)) throw new Exception("Invalid Entra IDs");
+if(!System.Text.RegularExpressions.Regex.IsMatch(domain,@"^[a-zA-Z0-9-]+\.b2clogin\.com$") || !System.Text.RegularExpressions.Regex.IsMatch(directory,@"^[a-zA-Z0-9-]+\.onmicrosoft\.com$") || !System.Text.RegularExpressions.Regex.IsMatch(policy,@"^[a-zA-Z0-9_-]+$")) throw new Exception("Invalid B2C configuration");
+var authority=$"https://{domain}/{directory}/{policy}/v2.0";
+var issuer=$"https://{domain}/{tenant}/v2.0/";
+var secret=Get("JWT_SECRET"); if(secret.StartsWith("replace-") || Encoding.UTF8.GetByteCount(secret)<32) throw new Exception("JWT_SECRET too short");
+var key=new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
+var connection=Get("ORACLE_CONNECTION_STRING");
+b.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o=>{
+ o.Authority=authority; o.MetadataAddress=$"{authority}/.well-known/openid-configuration"; o.RequireHttpsMetadata=true; o.Audience=audience; o.MapInboundClaims=false;
+ o.TokenValidationParameters=new(){ValidateIssuer=true,ValidIssuer=issuer,ValidateAudience=true,ValidAudience=audience,ValidateLifetime=true,ValidateIssuerSigningKey=true,RequireSignedTokens=true,RequireExpirationTime=true,ValidAlgorithms=new[]{SecurityAlgorithms.RsaSha256},ClockSkew=TimeSpan.FromMinutes(1)};
+});
+b.Services.AddAuthorization();
+var app=b.Build(); app.UseAuthentication(); app.UseAuthorization();
+app.MapGet("/health",()=>Results.Ok(new {status="UP"}));
+app.MapPost("/exchange",async (ClaimsPrincipal principal, CancellationToken ct)=>{
+ // The chosen B2C flow uses ObjectID as sub. oid is optional; if supplied, it must agree.
+ var sub=principal.FindFirstValue("sub"); var oid=principal.FindFirstValue("oid") ?? sub;
+ var tokenPolicy=principal.FindFirstValue("tfp") ?? principal.FindFirstValue("acr");
+ if(!Guid.TryParse(oid,out _) || !string.Equals(oid,sub,StringComparison.OrdinalIgnoreCase) || !string.Equals(tokenPolicy,policy,StringComparison.OrdinalIgnoreCase) || !string.Equals(principal.FindFirstValue("azp"),spa,StringComparison.OrdinalIgnoreCase) || !(principal.FindFirstValue("scp")??"").Split(' ').Contains("access_as_user")) return Results.Forbid();
+ await using var db=new OracleConnection(connection); await db.OpenAsync(ct);
+ await using var cmd=db.CreateCommand(); cmd.BindByName=true;
+ cmd.CommandText="SELECT ID,NOMBRE,CORREO,ROL FROM USUARIOS WHERE ENTRA_OID=:oid AND ACTIVO=1";
+ cmd.Parameters.Add("oid",OracleDbType.Varchar2).Value=oid!.ToLowerInvariant();
+ await using var reader=await cmd.ExecuteReaderAsync(ct); if(!await reader.ReadAsync(ct)) return Results.Forbid();
+ var id=reader.GetValue(0).ToString()!; var name=reader.GetString(1); var email=reader.GetString(2); var role=reader.GetString(3);
+ if(role is not ("ADMIN" or "RESIDENTE" or "CONSERJE")) return Results.Forbid();
+ var claims=new[]{new Claim("sub",id),new Claim("name",name),new Claim("email",email),new Claim("role",role)};
+ var jwt=new JwtSecurityToken("sige-auth","sige-bff",claims,DateTime.UtcNow,DateTime.UtcNow.AddMinutes(15),new SigningCredentials(key,SecurityAlgorithms.HmacSha256));
+ return Results.Ok(new {token=new JwtSecurityTokenHandler().WriteToken(jwt),user=new {id,name,email,role}});
+}).RequireAuthorization();
+app.Run();
